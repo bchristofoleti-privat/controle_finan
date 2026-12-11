@@ -179,7 +179,8 @@
       Gas: [],
       Combustivel: [],
       TiaRachel: [],
-      Projetos: []
+      Projetos: [],
+      HistoricoAnual: []
     };
 
     const TABS = [
@@ -246,24 +247,37 @@
       return parseFloat(s.replace(",", ".")) || 0;
     };
 
+    // Normaliza datas vindas do Google Sheets (ex: "01/12/2026" ou "2026-12-01" -> "12/2026")
+    function normalizarMes(valor) {
+      const s = String(valor || "").trim();
+      if (!s) return "";
+      const mDMY = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (mDMY) return mDMY[2].padStart(2, "0") + "/" + mDMY[3];
+      const mMY = s.match(/^(\d{1,2})\/(\d{4})$/);
+      if (mMY) return mMY[1].padStart(2, "0") + "/" + mMY[2];
+      const mISO = s.match(/^(\d{4})-(\d{2})/);
+      if (mISO) return mISO[2] + "/" + mISO[1];
+      return s;
+    }
+
     function mesAtualFormatado() {
       const d = new Date();
       return String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
     }
 
     function chaveMes(mesAno) {
-      const p = String(mesAno || "").split("/");
+      const p = normalizarMes(mesAno).split("/");
       if (p.length !== 2) return 0;
       return Number(p[1]) * 100 + Number(p[0]);
     }
 
     function listarMeses() {
-      const set = new Set((DB.Lancamentos || []).map(i => String(i.mes || "").trim()).filter(Boolean));
+      const set = new Set((DB.Lancamentos || []).map(i => normalizarMes(i.mes)).filter(Boolean));
       return Array.from(set).sort((a, b) => chaveMes(b) - chaveMes(a));
     }
 
     function proximoMesAno(mesAno) {
-      const p = String(mesAno || "").split("/");
+      const p = normalizarMes(mesAno).split("/");
       if (p.length !== 2) return mesAtualFormatado();
       let m = Number(p[0]) + 1, a = Number(p[1]);
       if (m > 12) { m = 1; a += 1; }
@@ -274,10 +288,22 @@
       return (lista || []).reduce((max, i) => Math.max(max, Number(i.id) || 0), 0) + 1;
     }
 
-    function calcularHistoricoAnual() {
+    function obterHistoricoAnual() {
+      const manual = (DB.HistoricoAnual || [])
+        .filter(h => h.ano !== undefined && String(h.ano).trim() !== "")
+        .map(h => ({
+          ano: String(h.ano).trim(),
+          receitas: num(h.receitas),
+          gastos: num(h.gastos)
+        }));
+      if (manual.length > 0) {
+        return manual.sort((a, b) => Number(a.ano) - Number(b.ano));
+      }
+
       const mapa = {};
       (DB.Lancamentos || []).forEach(i => {
-        const partes = String(i.mes || "").split("/");
+        const norm = normalizarMes(i.mes);
+        const partes = norm.split("/");
         const ano = partes.length === 2 ? partes[1].trim() : "";
         if (!ano) return;
         if (!mapa[ano]) mapa[ano] = { ano, receitas: 0, gastos: 0 };
@@ -330,6 +356,8 @@
         const json = await resp.json();
         if (!json.ok) throw new Error(json.error || "Erro na resposta da API");
         DB = { ...structuredClone(EMPTY_DB), ...json.data };
+        // Normaliza campo mes nos lançamentos
+        (DB.Lancamentos || []).forEach(i => { if (i.mes) i.mes = normalizarMes(i.mes); });
         saveLocalDB();
         const meses = listarMeses();
         if (!mesSelecionado || (mesSelecionado !== "TODOS" && !meses.includes(mesSelecionado))) {
@@ -374,9 +402,10 @@
       if (!CFG.url || !CFG.token) return showToast("Preencha a URL e o Token primeiro.", "error");
 
       setSyncState("syncing", "Enviando todas as abas...");
-      const abas = ["Lancamentos", "Vencimentos", "Energia", "Gas", "Combustivel", "TiaRachel", "Projetos"];
+      const abas = ["Lancamentos", "Vencimentos", "Energia", "Gas", "Combustivel", "TiaRachel", "Projetos", "HistoricoAnual"];
       try {
         for (const aba of abas) {
+          if (!DB[aba] || DB[aba].length === 0) continue;
           const resp = await fetch(CFG.url, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -388,7 +417,7 @@
         const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
         setSyncState("ok", `Sincronizado às ${hora}`);
         fecharConfigModal();
-        showToast("Todas as 7 abas enviadas para o Google Sheets!", "success");
+        showToast("Dados enviados para o Google Sheets!", "success");
       } catch (err) {
         setSyncState("error", "Erro ao enviar");
         showToast("Erro: " + err.message, "error");
@@ -546,13 +575,13 @@
         { key: "incluirNaoRec", label: "Incluir 'Não Recorrentes'?", type: "select", options: ["Nao", "Sim"] },
         { key: "resetVenc", label: "Reiniciar Vencimentos como pendentes?", type: "select", options: ["Sim", "Nao"] }
       ], { origem: origemPadrao, destino: destinoPadrao, incluirNaoRec: "Nao", resetVenc: "Sim" }, async (cfg) => {
-        const dest = String(cfg.destino || "").trim();
+        const dest = normalizarMes(cfg.destino);
         if (!dest) return;
-        const jaExiste = DB.Lancamentos.some(i => String(i.mes || "").trim() === dest);
+        const jaExiste = DB.Lancamentos.some(i => normalizarMes(i.mes) === dest);
         if (jaExiste && !confirm(`Já existem lançamentos em ${dest}. Deseja adicionar mesmo assim?`)) return;
 
         const itensOrigem = DB.Lancamentos.filter(i => {
-          if (String(i.mes || "").trim() !== cfg.origem) return false;
+          if (normalizarMes(i.mes) !== cfg.origem) return false;
           if (cfg.incluirNaoRec === "Nao" && String(i.categoria || "").toLowerCase().includes("recorrente")) return false;
           return true;
         });
@@ -615,7 +644,7 @@
       const meses = listarMeses();
       if (!mesSelecionado && meses.length) mesSelecionado = meses[0];
 
-      const doMes = mesSelecionado === "TODOS" ? todos : todos.filter(i => String(i.mes || "").trim() === mesSelecionado);
+      const doMes = mesSelecionado === "TODOS" ? todos : todos.filter(i => normalizarMes(i.mes) === mesSelecionado);
       const receitas = doMes.filter(i => i.tipo === "Receita").reduce((s, i) => s + num(i.valor), 0);
       const despesas = doMes.filter(i => i.tipo === "Despesa").reduce((s, i) => s + num(i.valor), 0);
       const aportes = doMes.filter(i => i.tipo === "Aporte").reduce((s, i) => s + num(i.valor), 0);
@@ -628,7 +657,7 @@
         porCat[i.categoria] = (porCat[i.categoria] || 0) + num(i.valor);
       });
 
-      const histAnual = calcularHistoricoAnual();
+      const histAnual = obterHistoricoAnual();
 
       const filtrados = doMes.filter(i => {
         const matchTipo = filtroTipo === "TODOS" || i.tipo === filtroTipo;
@@ -694,8 +723,13 @@
             <div id="chartCat"></div>
           </div>
           <div class="card p-5 lg:col-span-7">
-            <h3 class="text-sm font-semibold text-gray-900 mb-1">Consolidado Anual</h3>
-            <p class="text-xs text-gray-500 mb-3">Comparativo de Receitas vs. Despesas registradas</p>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-semibold text-gray-900 mb-0.5">Consolidado Anual</h3>
+                <p class="text-xs text-gray-500">Comparativo de Receitas vs. Despesas (aba HistoricoAnual)</p>
+              </div>
+              <button onclick="adicionarAnoHistorico()" class="px-2.5 py-1 rounded-lg text-xs font-medium btn-secondary shrink-0">+ Ano</button>
+            </div>
             <div id="chartAnual"></div>
           </div>
         </div>
@@ -776,12 +810,12 @@
           chart: { type: "bar", height: 270, fontFamily: "Inter, sans-serif", toolbar: { show: false } },
           series: [
             { name: "Receitas", data: histAnual.map(h => Number(h.receitas.toFixed(2))) },
-            { name: "Despesas", data: histAnual.map(h => Number(h.gastos.toFixed(2))) }
+            { name: "Gastos", data: histAnual.map(h => Number(h.gastos.toFixed(2))) }
           ],
           xaxis: { categories: histAnual.map(h => h.ano), axisBorder: { show: false }, axisTicks: { show: false } },
           yaxis: { labels: { formatter: (v) => `R$ ${(v / 1000).toFixed(0)}k`, style: { fontSize: "11px", colors: "#6B7280" } } },
           colors: ["#10B981", "#111827"],
-          plotOptions: { bar: { borderRadius: 6, columnWidth: "45%" } },
+          plotOptions: { bar: { borderRadius: 6, columnWidth: "52%" } },
           dataLabels: { enabled: false },
           grid: { borderColor: "#F3F4F6", strokeDashArray: 4 },
           legend: { position: "top", horizontalAlign: "right", fontSize: "11px" },
@@ -790,6 +824,22 @@
         c2.render();
         activeCharts.push(c2);
       }
+    }
+
+    function adicionarAnoHistorico() {
+      const anoPadrao = new Date().getFullYear();
+      abrirModal("Adicionar / Atualizar Ano (Histórico)", [
+        { key: "ano", label: "Ano (AAAA)", type: "number" },
+        { key: "receitas", label: "Total Receitas no Ano (R$)", type: "number" },
+        { key: "gastos", label: "Total Gastos no Ano (R$)", type: "number" }
+      ], { ano: anoPadrao, receitas: 0, gastos: 0 }, (novo) => {
+        if (!Array.isArray(DB.HistoricoAnual)) DB.HistoricoAnual = [];
+        const idx = DB.HistoricoAnual.findIndex(h => String(h.ano) === String(novo.ano));
+        if (idx >= 0) DB.HistoricoAnual[idx] = novo;
+        else DB.HistoricoAnual.push(novo);
+        DB.HistoricoAnual.sort((a, b) => Number(a.ano) - Number(b.ano));
+        salvarAba("HistoricoAnual");
+      });
     }
 
     function editarLancamento(idx = null) {
@@ -802,9 +852,10 @@
         { key: "descricao", label: "Descrição" },
         { key: "valor", label: "Valor (R$)", type: "number" }
       ], atual, (novo) => {
+        novo.mes = normalizarMes(novo.mes);
         if (idx !== null) DB.Lancamentos[idx] = novo;
         else DB.Lancamentos.push(novo);
-        if (novo.mes) mesSelecionado = String(novo.mes).trim();
+        if (novo.mes) mesSelecionado = novo.mes;
         salvarAba("Lancamentos");
       });
     }
