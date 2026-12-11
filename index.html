@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Finanças — Painel Pessoal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #F9FAFB; color: #111827; -webkit-font-smoothing: antialiased; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .nav-item-active { background: #F3F4F6; color: #111827; font-weight: 600; }
+    .nav-item-inactive { color: #6B7280; }
+    .nav-item-inactive:hover { background: #F9FAFB; color: #111827; }
+    .card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03); }
+    .btn-primary { background: #111827; color: #FFFFFF; transition: background 0.15s; }
+    .btn-primary:hover { background: #1F2937; }
+    .btn-secondary { background: #FFFFFF; color: #374151; border: 1px solid #E5E7EB; transition: background 0.15s; }
+    .btn-secondary:hover { background: #F9FAFB; }
+    .apexcharts-tooltip { border-radius: 10px !important; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08) !important; border: 1px solid #E5E7EB !important; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row pb-20 lg:pb-0">
+
+  <!-- SIDEBAR DESKTOP -->
+  <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-gray-200 z-30">
+    <div class="px-5 py-5 flex items-center gap-3 border-b border-gray-100">
+      <div class="w-9 h-9 rounded-xl bg-gray-900 text-white flex items-center justify-center font-bold text-sm tracking-tight">
+        <i data-lucide="wallet" class="w-4 h-4"></i>
+      </div>
+      <div>
+        <h1 class="text-sm font-semibold text-gray-900 leading-tight">Finanças Pessoais</h1>
+        <p class="text-[11px] text-gray-500">Painel Integrado</p>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto" id="desktopNav"></nav>
+
+    <div class="p-3 border-t border-gray-100 space-y-2">
+      <button onclick="abrirVirarMes()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+        <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Virar Mês (1 clique)
+      </button>
+      <button onclick="abrirConfigModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium btn-secondary">
+        <span class="flex items-center gap-2"><i data-lucide="cloud" class="w-3.5 h-3.5 text-gray-500"></i> Google Sheets</span>
+        <span id="sidebarSyncDot" class="w-2 h-2 rounded-full bg-gray-300"></span>
+      </button>
+      <p id="sidebarSyncText" class="text-[11px] text-gray-400 px-1 truncate">Desconectado</p>
+    </div>
+  </aside>
+
+  <!-- HEADER MOBILE -->
+  <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gray-900 text-white flex items-center justify-center">
+        <i data-lucide="wallet" class="w-4 h-4"></i>
+      </div>
+      <div>
+        <h1 class="text-sm font-semibold text-gray-900 leading-tight" id="mobileTitle">Visão Geral</h1>
+        <p class="text-[11px] text-gray-500" id="mobileSyncText">Desconectado</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button onclick="sincronizarTudo()" title="Sincronizar" class="p-2 rounded-lg btn-secondary">
+        <i data-lucide="refresh-cw" class="w-4 h-4 text-gray-600"></i>
+      </button>
+      <button onclick="abrirConfigModal()" title="Configurar Google Sheets" class="p-2 rounded-lg btn-secondary relative">
+        <i data-lucide="cloud" class="w-4 h-4 text-gray-600"></i>
+        <span id="mobileSyncDot" class="w-2 h-2 rounded-full bg-gray-300 absolute top-1.5 right-1.5"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="flex-1 lg:pl-64 w-full">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div id="app" class="space-y-6"></div>
+    </div>
+  </main>
+
+  <!-- BARRA INFERIOR MOBILE -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 z-30 px-1 py-1.5 grid grid-cols-6 gap-0.5" id="mobileNav"></nav>
+
+  <!-- MODAL GENÉRICO -->
+  <div id="modalOverlay" class="fixed inset-0 bg-gray-900/40 backdrop-blur-[2px] hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-sm font-semibold text-gray-900">Editar</h3>
+        <button onclick="fecharModal()" class="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="modalForm" class="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto"></form>
+      <div class="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
+        <button type="button" onclick="fecharModal()" class="px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary">Cancelar</button>
+        <button type="button" id="modalSaveBtn" class="px-4 py-2 text-xs font-medium rounded-xl btn-primary">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIGURAÇÃO GOOGLE SHEETS -->
+  <div id="configOverlay" class="fixed inset-0 bg-gray-900/40 backdrop-blur-[2px] hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud" class="w-4 h-4 text-gray-700"></i>
+          <h3 class="text-sm font-semibold text-gray-900">Conexão Google Sheets (API)</h3>
+        </div>
+        <button onclick="fecharConfigModal()" class="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">URL do App da Web (termina em /exec)</label>
+          <input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-gray-900" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Token de Acesso</label>
+          <input id="cfgToken" type="password" placeholder="Sua senha configurada no Código.gs" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-gray-900" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+          <input id="cfgAutoSync" type="checkbox" class="rounded accent-gray-900" />
+          Sincronizar automaticamente com a planilha a cada edição
+        </label>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+          <button onclick="salvarConfigECarregar()" class="px-3 py-2 rounded-xl text-xs font-medium btn-primary flex items-center justify-center gap-1.5">
+            <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i> Salvar e Carregar Planilha
+          </button>
+          <button onclick="enviarTudoParaPlanilha()" class="px-3 py-2 rounded-xl text-xs font-medium btn-secondary flex items-center justify-center gap-1.5">
+            <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Enviar Tudo p/ Planilha
+          </button>
+        </div>
+
+        <div class="border-t border-gray-100 pt-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] text-gray-500">Backup e privacidade</span>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportarBackup()" class="px-3 py-1.5 rounded-lg text-xs font-medium btn-secondary">Exportar JSON</button>
+            <label class="px-3 py-1.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer">
+              Importar JSON
+              <input type="file" accept=".json" onchange="importarBackup(event)" class="hidden" />
+            </label>
+            <button onclick="desconectarSessao()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 border border-rose-200 hover:bg-rose-50">Limpar Sessão</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 hidden">
+    <div id="toastBox" class="px-4 py-2.5 rounded-xl shadow-lg border text-xs font-medium flex items-center gap-2 bg-gray-900 text-white border-gray-800"></div>
+  </div>
+
+  <script>
+    // ==================== BASE VAZIA (SEM DADOS PESSOAIS NO CÓDIGO) ====================
+    const EMPTY_DB = {
+      Lancamentos: [],
+      Vencimentos: [],
+      Energia: [],
+      Gas: [],
+      Combustivel: [],
+      TiaRachel: [],
+      Projetos: []
+    };
+
+    const TABS = [
+      { id: "visao", label: "Visão Geral", short: "Geral", icon: "layout-dashboard" },
+      { id: "vencimentos", label: "Vencimentos", short: "Contas", icon: "calendar-check" },
+      { id: "energia", label: "Energia & Gás", short: "Energia", icon: "zap" },
+      { id: "combustivel", label: "Combustível", short: "Combust.", icon: "fuel" },
+      { id: "tiarachel", label: "Empréstimo", short: "Dívida", icon: "trending-up" },
+      { id: "projetos", label: "Projetos", short: "Projetos", icon: "hammer" }
+    ];
+
+    // ==================== ESTADO & STORAGE ====================
+    const STORAGE_DB_KEY = "financas_maybe_db_v1";
+    const STORAGE_CFG_KEY = "financas_maybe_cfg_v1";
+
+    let DB = loadLocalDB();
+    let CFG = loadConfig();
+    let abaAtual = "visao";
+    let mesSelecionado = "";
+    let filtroBusca = "";
+    let filtroTipo = "TODOS";
+    let anoEnergia = "TODOS";
+    let anoCombustivel = "TODOS";
+    let activeCharts = [];
+
+    function loadLocalDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_DB_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...structuredClone(EMPTY_DB), ...parsed };
+        }
+      } catch (e) {}
+      return structuredClone(EMPTY_DB);
+    }
+
+    function saveLocalDB() {
+      try { localStorage.setItem(STORAGE_DB_KEY, JSON.stringify(DB)); } catch (e) {}
+    }
+
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_CFG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { url: "", token: "", autoSync: true };
+    }
+
+    function saveConfig() {
+      try { localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(CFG)); } catch (e) {}
+    }
+
+    function temDadosCarregados() {
+      return Object.values(DB).some(arr => Array.isArray(arr) && arr.length > 0);
+    }
+
+    // ==================== HELPERS ====================
+    const fmtBRL = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const num = (v) => {
+      if (typeof v === "number") return isNaN(v) ? 0 : v;
+      if (!v) return 0;
+      const s = String(v).replace(/[^\d.,-]/g, "");
+      if (s.includes(",") && s.includes(".")) return parseFloat(s.replace(/\./g, "").replace(",", ".")) || 0;
+      return parseFloat(s.replace(",", ".")) || 0;
+    };
+
+    function mesAtualFormatado() {
+      const d = new Date();
+      return String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+    }
+
+    function chaveMes(mesAno) {
+      const p = String(mesAno || "").split("/");
+      if (p.length !== 2) return 0;
+      return Number(p[1]) * 100 + Number(p[0]);
+    }
+
+    function listarMeses() {
+      const set = new Set((DB.Lancamentos || []).map(i => String(i.mes || "").trim()).filter(Boolean));
+      return Array.from(set).sort((a, b) => chaveMes(b) - chaveMes(a));
+    }
+
+    function proximoMesAno(mesAno) {
+      const p = String(mesAno || "").split("/");
+      if (p.length !== 2) return mesAtualFormatado();
+      let m = Number(p[0]) + 1, a = Number(p[1]);
+      if (m > 12) { m = 1; a += 1; }
+      return String(m).padStart(2, "0") + "/" + a;
+    }
+
+    function proximoId(lista) {
+      return (lista || []).reduce((max, i) => Math.max(max, Number(i.id) || 0), 0) + 1;
+    }
+
+    function calcularHistoricoAnual() {
+      const mapa = {};
+      (DB.Lancamentos || []).forEach(i => {
+        const partes = String(i.mes || "").split("/");
+        const ano = partes.length === 2 ? partes[1].trim() : "";
+        if (!ano) return;
+        if (!mapa[ano]) mapa[ano] = { ano, receitas: 0, gastos: 0 };
+        if (i.tipo === "Receita") mapa[ano].receitas += num(i.valor);
+        else if (i.tipo === "Despesa") mapa[ano].gastos += num(i.valor);
+      });
+      return Object.values(mapa).sort((a, b) => Number(a.ano) - Number(b.ano));
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = "dark") {
+      const el = document.getElementById("toast");
+      const box = document.getElementById("toastBox");
+      const styles = {
+        dark: "bg-gray-900 text-white border-gray-800",
+        success: "bg-emerald-600 text-white border-emerald-700",
+        error: "bg-rose-600 text-white border-rose-700"
+      };
+      box.className = "px-4 py-2.5 rounded-xl shadow-lg border text-xs font-medium flex items-center gap-2 " + (styles[type] || styles.dark);
+      box.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function setSyncState(state, text) {
+      const dotColors = { offline: "bg-gray-300", syncing: "bg-amber-400 animate-pulse", ok: "bg-emerald-500", error: "bg-rose-500" };
+      const dotClass = "w-2 h-2 rounded-full " + (dotColors[state] || dotColors.offline);
+      const sd = document.getElementById("sidebarSyncDot");
+      const md = document.getElementById("mobileSyncDot");
+      const st = document.getElementById("sidebarSyncText");
+      const mt = document.getElementById("mobileSyncText");
+      if (sd) sd.className = dotClass;
+      if (md) md.className = dotClass + " absolute top-1.5 right-1.5";
+      if (st) st.textContent = text;
+      if (mt) mt.textContent = text;
+    }
+
+    // ==================== API GOOGLE SHEETS ====================
+    async function sincronizarTudo(silencioso = false) {
+      if (!CFG.url || !CFG.token) {
+        setSyncState("offline", "Desconectado");
+        if (!silencioso) abrirConfigModal();
+        return;
+      }
+      setSyncState("syncing", "Sincronizando...");
+      try {
+        const sep = CFG.url.includes("?") ? "&" : "?";
+        const resp = await fetch(`${CFG.url}${sep}token=${encodeURIComponent(CFG.token)}`);
+        const json = await resp.json();
+        if (!json.ok) throw new Error(json.error || "Erro na resposta da API");
+        DB = { ...structuredClone(EMPTY_DB), ...json.data };
+        saveLocalDB();
+        const meses = listarMeses();
+        if (!mesSelecionado || (mesSelecionado !== "TODOS" && !meses.includes(mesSelecionado))) {
+          mesSelecionado = meses[0] || mesAtualFormatado();
+        }
+        const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        setSyncState("ok", `Sincronizado às ${hora}`);
+        if (!silencioso) showToast("Dados carregados do Google Sheets!", "success");
+        render();
+      } catch (err) {
+        setSyncState("error", "Erro na sincronização");
+        if (!silencioso) showToast("Falha ao conectar: " + err.message, "error");
+      }
+    }
+
+    async function salvarAba(nomeAba) {
+      saveLocalDB();
+      render();
+      if (!CFG.url || !CFG.token || !CFG.autoSync) return;
+      setSyncState("syncing", `Salvando ${nomeAba}...`);
+      try {
+        const resp = await fetch(CFG.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ token: CFG.token, sheet: nomeAba, rows: DB[nomeAba] })
+        });
+        const json = await resp.json();
+        if (!json.ok) throw new Error(json.error || "Erro ao gravar");
+        const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        setSyncState("ok", `Salvo às ${hora}`);
+      } catch (err) {
+        setSyncState("error", "Erro ao salvar na nuvem");
+        showToast("Salvo localmente, mas falhou na planilha: " + err.message, "error");
+      }
+    }
+
+    async function enviarTudoParaPlanilha() {
+      CFG.url = document.getElementById("cfgUrl").value.trim();
+      CFG.token = document.getElementById("cfgToken").value.trim();
+      CFG.autoSync = document.getElementById("cfgAutoSync").checked;
+      saveConfig();
+      if (!CFG.url || !CFG.token) return showToast("Preencha a URL e o Token primeiro.", "error");
+
+      setSyncState("syncing", "Enviando todas as abas...");
+      const abas = ["Lancamentos", "Vencimentos", "Energia", "Gas", "Combustivel", "TiaRachel", "Projetos"];
+      try {
+        for (const aba of abas) {
+          const resp = await fetch(CFG.url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ token: CFG.token, sheet: aba, rows: DB[aba] })
+          });
+          const json = await resp.json();
+          if (!json.ok) throw new Error(`${aba}: ${json.error}`);
+        }
+        const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        setSyncState("ok", `Sincronizado às ${hora}`);
+        fecharConfigModal();
+        showToast("Todas as 7 abas enviadas para o Google Sheets!", "success");
+      } catch (err) {
+        setSyncState("error", "Erro ao enviar");
+        showToast("Erro: " + err.message, "error");
+      }
+    }
+
+    // ==================== CONFIG, PRIVACIDADE & BACKUP ====================
+    function abrirConfigModal() {
+      document.getElementById("cfgUrl").value = CFG.url || "";
+      document.getElementById("cfgToken").value = CFG.token || "";
+      document.getElementById("cfgAutoSync").checked = CFG.autoSync !== false;
+      const ov = document.getElementById("configOverlay");
+      ov.classList.remove("hidden");
+      ov.classList.add("flex");
+      lucide.createIcons();
+    }
+
+    function fecharConfigModal() {
+      const ov = document.getElementById("configOverlay");
+      ov.classList.add("hidden");
+      ov.classList.remove("flex");
+    }
+
+    function salvarConfigECarregar() {
+      CFG.url = document.getElementById("cfgUrl").value.trim();
+      CFG.token = document.getElementById("cfgToken").value.trim();
+      CFG.autoSync = document.getElementById("cfgAutoSync").checked;
+      saveConfig();
+      fecharConfigModal();
+      sincronizarTudo(false);
+    }
+
+    function desconectarSessao() {
+      if (!confirm("Remover os dados salvos e o token deste navegador? (A planilha no Google Drive não será alterada.)")) return;
+      localStorage.removeItem(STORAGE_DB_KEY);
+      localStorage.removeItem(STORAGE_CFG_KEY);
+      DB = structuredClone(EMPTY_DB);
+      CFG = { url: "", token: "", autoSync: true };
+      mesSelecionado = "";
+      fecharConfigModal();
+      setSyncState("offline", "Desconectado");
+      render();
+      showToast("Sessão limpa neste navegador.", "dark");
+    }
+
+    function exportarBackup() {
+      const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup-financas-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast("Backup JSON exportado!", "success");
+    }
+
+    function importarBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          DB = { ...structuredClone(EMPTY_DB), ...parsed };
+          saveLocalDB();
+          const meses = listarMeses();
+          mesSelecionado = meses[0] || mesAtualFormatado();
+          render();
+          fecharConfigModal();
+          showToast("Backup restaurado com sucesso!", "success");
+        } catch (err) {
+          showToast("Arquivo JSON inválido.", "error");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== NAVEGAÇÃO ====================
+    function renderNav() {
+      const dNav = document.getElementById("desktopNav");
+      const mNav = document.getElementById("mobileNav");
+      const tabObj = TABS.find(t => t.id === abaAtual);
+      if (tabObj) document.getElementById("mobileTitle").textContent = tabObj.label;
+
+      dNav.innerHTML = TABS.map(t => `
+        <button onclick="mudarAba('${t.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${abaAtual === t.id ? 'nav-item-active' : 'nav-item-inactive'}">
+          <i data-lucide="${t.icon}" class="w-4 h-4"></i>
+          <span>${t.label}</span>
+        </button>
+      `).join("");
+
+      mNav.innerHTML = TABS.map(t => `
+        <button onclick="mudarAba('${t.id}')" class="flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-medium transition ${abaAtual === t.id ? 'text-gray-900 font-semibold' : 'text-gray-400'}">
+          <i data-lucide="${t.icon}" class="w-4 h-4 mb-0.5"></i>
+          <span class="truncate">${t.short}</span>
+        </button>
+      `).join("");
+    }
+
+    function mudarAba(id) {
+      abaAtual = id;
+      render();
+    }
+
+    function destroyCharts() {
+      activeCharts.forEach(c => { try { c.destroy(); } catch (e) {} });
+      activeCharts = [];
+    }
+
+    // ==================== MODAL GENÉRICO ====================
+    function abrirModal(titulo, campos, valores, onSave) {
+      document.getElementById("modalTitle").textContent = titulo;
+      const form = document.getElementById("modalForm");
+      form.innerHTML = campos.map(c => {
+        const val = valores[c.key] ?? "";
+        if (c.type === "select") {
+          const opts = c.options.map(o => `<option value="${o}" ${String(val) === String(o) ? "selected" : ""}>${o}</option>`).join("");
+          return `<div><label class="block text-xs font-medium text-gray-700 mb-1">${c.label}</label>
+            <select name="${c.key}" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-900">${opts}</select></div>`;
+        }
+        return `<div><label class="block text-xs font-medium text-gray-700 mb-1">${c.label}</label>
+          <input type="${c.type || "text"}" step="any" name="${c.key}" value="${val}" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900" /></div>`;
+      }).join("");
+
+      document.getElementById("modalSaveBtn").onclick = () => {
+        const fd = new FormData(form);
+        const obj = { ...valores };
+        campos.forEach(c => {
+          const raw = fd.get(c.key);
+          obj[c.key] = c.type === "number" ? num(raw) : raw;
+        });
+        fecharModal();
+        onSave(obj);
+      };
+
+      const ov = document.getElementById("modalOverlay");
+      ov.classList.remove("hidden");
+      ov.classList.add("flex");
+      lucide.createIcons();
+    }
+
+    function fecharModal() {
+      const ov = document.getElementById("modalOverlay");
+      ov.classList.add("hidden");
+      ov.classList.remove("flex");
+    }
+
+    // ==================== VIRAR MÊS (1 CLIQUE) ====================
+    function abrirVirarMes() {
+      const meses = listarMeses();
+      const origemPadrao = mesSelecionado && mesSelecionado !== "TODOS" ? mesSelecionado : (meses[0] || mesAtualFormatado());
+      const destinoPadrao = proximoMesAno(origemPadrao);
+
+      abrirModal("Virar Mês (Duplicar Lançamentos)", [
+        { key: "origem", label: "Copiar lançamentos do mês", type: "select", options: meses.length ? meses : [origemPadrao] },
+        { key: "destino", label: "Para o novo mês (MM/AAAA)" },
+        { key: "incluirNaoRec", label: "Incluir 'Não Recorrentes'?", type: "select", options: ["Nao", "Sim"] },
+        { key: "resetVenc", label: "Reiniciar Vencimentos como pendentes?", type: "select", options: ["Sim", "Nao"] }
+      ], { origem: origemPadrao, destino: destinoPadrao, incluirNaoRec: "Nao", resetVenc: "Sim" }, async (cfg) => {
+        const dest = String(cfg.destino || "").trim();
+        if (!dest) return;
+        const jaExiste = DB.Lancamentos.some(i => String(i.mes || "").trim() === dest);
+        if (jaExiste && !confirm(`Já existem lançamentos em ${dest}. Deseja adicionar mesmo assim?`)) return;
+
+        const itensOrigem = DB.Lancamentos.filter(i => {
+          if (String(i.mes || "").trim() !== cfg.origem) return false;
+          if (cfg.incluirNaoRec === "Nao" && String(i.categoria || "").toLowerCase().includes("recorrente")) return false;
+          return true;
+        });
+
+        let nextId = proximoId(DB.Lancamentos);
+        itensOrigem.forEach(item => {
+          DB.Lancamentos.push({ id: nextId++, mes: dest, tipo: item.tipo, categoria: item.categoria, descricao: item.descricao, valor: item.valor });
+        });
+
+        mesSelecionado = dest;
+        await salvarAba("Lancamentos");
+
+        if (cfg.resetVenc === "Sim") {
+          DB.Vencimentos.forEach(v => { v.pago = false; });
+          await salvarAba("Vencimentos");
+        }
+        showToast(`Mês ${dest} criado com ${itensOrigem.length} lançamentos!`, "success");
+      });
+    }
+
+    // ==================== RENDER PRINCIPAL ====================
+    function render() {
+      destroyCharts();
+      renderNav();
+      const app = document.getElementById("app");
+
+      if (!CFG.url && !temDadosCarregados()) {
+        app.innerHTML = `
+          <div class="card max-w-lg mx-auto my-12 p-8 text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-gray-900 text-white mx-auto flex items-center justify-center">
+              <i data-lucide="lock" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-semibold text-gray-900">Conecte sua planilha privada</h2>
+              <p class="text-xs text-gray-500 mt-1">Nenhum dado financeiro fica armazenado neste site. Informe a URL da sua API do Google Sheets e o seu token para carregar seus registros.</p>
+            </div>
+            <div class="pt-2">
+              <button onclick="abrirConfigModal()" class="px-5 py-2.5 rounded-xl text-xs font-medium btn-primary inline-flex items-center gap-2">
+                <i data-lucide="cloud" class="w-4 h-4"></i> Conectar ao Google Sheets
+              </button>
+            </div>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      if (abaAtual === "visao") renderVisao(app);
+      else if (abaAtual === "vencimentos") renderVencimentos(app);
+      else if (abaAtual === "energia") renderEnergia(app);
+      else if (abaAtual === "combustivel") renderCombustivel(app);
+      else if (abaAtual === "tiarachel") renderTiaRachel(app);
+      else if (abaAtual === "projetos") renderProjetos(app);
+      lucide.createIcons();
+    }
+
+    // ==================== 1. VISÃO GERAL ====================
+    function renderVisao(app) {
+      const todos = DB.Lancamentos || [];
+      const meses = listarMeses();
+      if (!mesSelecionado && meses.length) mesSelecionado = meses[0];
+
+      const doMes = mesSelecionado === "TODOS" ? todos : todos.filter(i => String(i.mes || "").trim() === mesSelecionado);
+      const receitas = doMes.filter(i => i.tipo === "Receita").reduce((s, i) => s + num(i.valor), 0);
+      const despesas = doMes.filter(i => i.tipo === "Despesa").reduce((s, i) => s + num(i.valor), 0);
+      const aportes = doMes.filter(i => i.tipo === "Aporte").reduce((s, i) => s + num(i.valor), 0);
+      const saldo = receitas - despesas;
+      const taxa = receitas > 0 ? ((saldo / receitas) * 100).toFixed(1) : "0.0";
+      const saldoTia = DB.TiaRachel.length ? num(DB.TiaRachel[DB.TiaRachel.length - 1].saldo) : 0;
+
+      const porCat = {};
+      doMes.filter(i => i.tipo === "Despesa").forEach(i => {
+        porCat[i.categoria] = (porCat[i.categoria] || 0) + num(i.valor);
+      });
+
+      const histAnual = calcularHistoricoAnual();
+
+      const filtrados = doMes.filter(i => {
+        const matchTipo = filtroTipo === "TODOS" || i.tipo === filtroTipo;
+        const q = filtroBusca.toLowerCase();
+        const matchBusca = !q || String(i.descricao).toLowerCase().includes(q) || String(i.categoria).toLowerCase().includes(q);
+        return matchTipo && matchBusca;
+      });
+
+      app.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-900 tracking-tight">Visão Geral</h2>
+            <p class="text-xs text-gray-500">Acompanhamento consolidado do fluxo mensal e patrimônio</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="mesSelecionado=this.value;render()" class="border border-gray-200 bg-white rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:outline-none">
+              ${meses.map(m => `<option value="${m}" ${m === mesSelecionado ? "selected" : ""}>${m}</option>`).join("")}
+              <option value="TODOS" ${mesSelecionado === "TODOS" ? "selected" : ""}>Todos os meses</option>
+            </select>
+            <button onclick="abrirVirarMes()" class="lg:hidden px-3 py-2 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700">Virar Mês</button>
+            <button onclick="editarLancamento()" class="px-3.5 py-2 rounded-xl text-xs font-medium btn-primary flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo Lançamento
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card p-4">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+              <span>Receitas</span><i data-lucide="arrow-up-right" class="w-4 h-4 text-emerald-500"></i>
+            </div>
+            <p class="text-xl sm:text-2xl font-semibold tabular text-gray-900">${fmtBRL(receitas)}</p>
+            <p class="text-[11px] text-gray-400 mt-1">Competência ${mesSelecionado || "—"}</p>
+          </div>
+          <div class="card p-4">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+              <span>Despesas</span><i data-lucide="arrow-down-right" class="w-4 h-4 text-rose-500"></i>
+            </div>
+            <p class="text-xl sm:text-2xl font-semibold tabular text-gray-900">${fmtBRL(despesas)}</p>
+            <p class="text-[11px] text-gray-400 mt-1">${receitas > 0 ? ((despesas / receitas) * 100).toFixed(1) : 0}% da receita</p>
+          </div>
+          <div class="card p-4">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+              <span>Capacidade de Aporte</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${Number(taxa) >= 20 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${taxa}%</span>
+            </div>
+            <p class="text-xl sm:text-2xl font-semibold tabular text-gray-900">${fmtBRL(saldo)}</p>
+            <p class="text-[11px] text-gray-400 mt-1">Aportes: ${fmtBRL(aportes)}</p>
+          </div>
+          <div class="card p-4 cursor-pointer hover:border-gray-300 transition" onclick="mudarAba('tiarachel')">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+              <span>Saldo Empréstimo</span><i data-lucide="chevron-right" class="w-4 h-4 text-gray-400"></i>
+            </div>
+            <p class="text-xl sm:text-2xl font-semibold tabular text-amber-600">${fmtBRL(saldoTia)}</p>
+            <p class="text-[11px] text-gray-400 mt-1">Correção poupança</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="card p-5 lg:col-span-5">
+            <h3 class="text-sm font-semibold text-gray-900 mb-1">Despesas por Categoria</h3>
+            <p class="text-xs text-gray-500 mb-3">Distribuição no período selecionado</p>
+            <div id="chartCat"></div>
+          </div>
+          <div class="card p-5 lg:col-span-7">
+            <h3 class="text-sm font-semibold text-gray-900 mb-1">Consolidado Anual</h3>
+            <p class="text-xs text-gray-500 mb-3">Comparativo de Receitas vs. Despesas registradas</p>
+            <div id="chartAnual"></div>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gray-900">Lançamentos (${mesSelecionado || "—"})</h3>
+              <p class="text-xs text-gray-500">${filtrados.length} itens exibidos</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${filtroBusca}" oninput="filtroBusca=this.value;render()" placeholder="Buscar descrição..." class="border border-gray-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gray-900 w-44" />
+              <select onchange="filtroTipo=this.value;render()" class="border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs bg-white">
+                <option value="TODOS" ${filtroTipo === "TODOS" ? "selected" : ""}>Todos os tipos</option>
+                <option value="Receita" ${filtroTipo === "Receita" ? "selected" : ""}>Receitas</option>
+                <option value="Despesa" ${filtroTipo === "Despesa" ? "selected" : ""}>Despesas</option>
+                <option value="Aporte" ${filtroTipo === "Aporte" ? "selected" : ""}>Aportes</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-gray-50/70 text-[11px] uppercase tracking-wider text-gray-500 border-b border-gray-100">
+                <tr><th class="px-4 py-2.5">Descrição</th><th class="px-4 py-2.5">Categoria</th><th class="px-4 py-2.5">Tipo</th><th class="px-4 py-2.5 text-right">Valor</th><th class="px-4 py-2.5 text-right">Ações</th></tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${filtrados.map(item => {
+                  const idx = todos.indexOf(item);
+                  const badge = item.tipo === "Receita" ? "bg-emerald-50 text-emerald-700" : item.tipo === "Aporte" ? "bg-blue-50 text-blue-700" : "bg-gray-100 text-gray-700";
+                  return `
+                  <tr class="hover:bg-gray-50/70 transition">
+                    <td class="px-4 py-3 font-medium text-gray-900">${item.descricao}</td>
+                    <td class="px-4 py-3 text-gray-500 text-xs">${item.categoria}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${badge}">${item.tipo}</span></td>
+                    <td class="px-4 py-3 text-right font-semibold tabular ${item.tipo === 'Receita' ? 'text-emerald-600' : 'text-gray-900'}">${item.tipo === 'Receita' ? '+' : ''}${fmtBRL(item.valor)}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                      <button onclick="editarLancamento(${idx})" class="p-1 text-gray-400 hover:text-gray-900"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                      <button onclick="excluirItem('Lancamentos', ${idx})" class="p-1 text-gray-400 hover:text-rose-600 ml-1"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+                    </td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      const catLabels = Object.keys(porCat);
+      const catSeries = Object.values(porCat);
+      if (catSeries.length) {
+        const c1 = new ApexCharts(document.querySelector("#chartCat"), {
+          chart: { type: "donut", height: 270, fontFamily: "Inter, sans-serif", toolbar: { show: false } },
+          labels: catLabels,
+          series: catSeries,
+          colors: ["#111827", "#2563EB", "#10B981", "#F59E0B", "#8B5CF6", "#EC4899", "#64748B"],
+          legend: { position: "bottom", fontSize: "11px" },
+          dataLabels: { enabled: false },
+          plotOptions: {
+            pie: {
+              donut: {
+                size: "68%",
+                labels: {
+                  show: true,
+                  total: { show: true, label: "Total", fontSize: "11px", color: "#6B7280", formatter: () => fmtBRL(despesas) },
+                  value: { fontSize: "15px", fontWeight: 600, formatter: (v) => fmtBRL(v) }
+                }
+              }
+            }
+          },
+          tooltip: { y: { formatter: (v) => fmtBRL(v) } }
+        });
+        c1.render();
+        activeCharts.push(c1);
+      }
+
+      if (histAnual.length) {
+        const c2 = new ApexCharts(document.querySelector("#chartAnual"), {
+          chart: { type: "bar", height: 270, fontFamily: "Inter, sans-serif", toolbar: { show: false } },
+          series: [
+            { name: "Receitas", data: histAnual.map(h => Number(h.receitas.toFixed(2))) },
+            { name: "Despesas", data: histAnual.map(h => Number(h.gastos.toFixed(2))) }
+          ],
+          xaxis: { categories: histAnual.map(h => h.ano), axisBorder: { show: false }, axisTicks: { show: false } },
+          yaxis: { labels: { formatter: (v) => `R$ ${(v / 1000).toFixed(0)}k`, style: { fontSize: "11px", colors: "#6B7280" } } },
+          colors: ["#10B981", "#111827"],
+          plotOptions: { bar: { borderRadius: 6, columnWidth: "45%" } },
+          dataLabels: { enabled: false },
+          grid: { borderColor: "#F3F4F6", strokeDashArray: 4 },
+          legend: { position: "top", horizontalAlign: "right", fontSize: "11px" },
+          tooltip: { y: { formatter: (v) => fmtBRL(v) } }
+        });
+        c2.render();
+        activeCharts.push(c2);
+      }
+    }
+
+    function editarLancamento(idx = null) {
+      const mesPadrao = mesSelecionado && mesSelecionado !== "TODOS" ? mesSelecionado : (listarMeses()[0] || mesAtualFormatado());
+      const atual = idx !== null ? DB.Lancamentos[idx] : { id: proximoId(DB.Lancamentos), mes: mesPadrao, tipo: "Despesa", categoria: "Moradia", descricao: "", valor: 0 };
+      abrirModal(idx !== null ? "Editar Lançamento" : "Novo Lançamento", [
+        { key: "mes", label: "Mês (MM/AAAA)" },
+        { key: "tipo", label: "Tipo", type: "select", options: ["Receita", "Despesa", "Aporte"] },
+        { key: "categoria", label: "Categoria" },
+        { key: "descricao", label: "Descrição" },
+        { key: "valor", label: "Valor (R$)", type: "number" }
+      ], atual, (novo) => {
+        if (idx !== null) DB.Lancamentos[idx] = novo;
+        else DB.Lancamentos.push(novo);
+        if (novo.mes) mesSelecionado = String(novo.mes).trim();
+        salvarAba("Lancamentos");
+      });
+    }
+
+    // ==================== 2. VENCIMENTOS ====================
+    function renderVencimentos(app) {
+      const list = DB.Vencimentos || [];
+      const sorted = [...list].sort((a, b) => Number(a.dia) - Number(b.dia));
+      const total = list.reduce((s, i) => s + num(i.valor), 0);
+      const pago = list.filter(i => i.pago === true || i.pago === "TRUE").reduce((s, i) => s + num(i.valor), 0);
+      const pct = total > 0 ? Math.round((pago / total) * 100) : 0;
+
+      app.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-900 tracking-tight">Vencimentos</h2>
+            <p class="text-xs text-gray-500">Agenda fixa de contas, faturas e compromissos mensais</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="desmarcarTodosVencimentos()" class="px-3 py-2 rounded-xl text-xs font-medium btn-secondary">Reiniciar Mês</button>
+            <button onclick="editarVencimento()" class="px-3.5 py-2 rounded-xl text-xs font-medium btn-primary flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo Vencimento
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="card p-4"><p class="text-xs text-gray-500">Total Mensal</p><p class="text-2xl font-semibold tabular mt-1">${fmtBRL(total)}</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Pago (${pct}%)</p><p class="text-2xl font-semibold tabular text-emerald-600 mt-1">${fmtBRL(pago)}</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Pendente</p><p class="text-2xl font-semibold tabular text-amber-600 mt-1">${fmtBRL(total - pago)}</p></div>
+        </div>
+
+        <div class="card p-4">
+          <div class="flex justify-between text-xs text-gray-500 mb-1.5"><span>Progresso de pagamentos</span><span class="font-semibold text-gray-900">${pct}%</span></div>
+          <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="divide-y divide-gray-100">
+            ${sorted.map(item => {
+              const idx = list.indexOf(item);
+              const isPago = item.pago === true || item.pago === "TRUE";
+              return `
+              <div class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/70 transition ${isPago ? 'opacity-60' : ''}">
+                <div class="flex items-center gap-3 min-w-0">
+                  <button onclick="togglePago(${idx})" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${isPago ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-gray-300 bg-white hover:border-gray-900'}">
+                    ${isPago ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                  </button>
+                  <div class="w-11 text-center py-1 rounded-lg bg-gray-100 text-xs font-semibold text-gray-700 shrink-0">Dia ${String(item.dia).padStart(2,'0')}</div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-900 truncate ${isPago ? 'line-through' : ''}">${item.descricao}</p>
+                    <p class="text-[11px] text-gray-500">${item.categoria}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="text-sm font-semibold tabular text-gray-900">${fmtBRL(item.valor)}</span>
+                  <button onclick="editarVencimento(${idx})" class="p-1 text-gray-400 hover:text-gray-900"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="excluirItem('Vencimentos', ${idx})" class="p-1 text-gray-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePago(idx) {
+      const atual = DB.Vencimentos[idx].pago === true || DB.Vencimentos[idx].pago === "TRUE";
+      DB.Vencimentos[idx].pago = !atual;
+      salvarAba("Vencimentos");
+    }
+
+    function desmarcarTodosVencimentos() {
+      if (!confirm("Desmarcar todos os vencimentos para iniciar o mês?")) return;
+      DB.Vencimentos.forEach(i => { i.pago = false; });
+      salvarAba("Vencimentos");
+    }
+
+    function editarVencimento(idx = null) {
+      const atual = idx !== null ? DB.Vencimentos[idx] : { id: proximoId(DB.Vencimentos), dia: 10, descricao: "", categoria: "Cartao", valor: 0, pago: false };
+      abrirModal(idx !== null ? "Editar Vencimento" : "Novo Vencimento", [
+        { key: "dia", label: "Dia do Mês", type: "number" },
+        { key: "descricao", label: "Descrição" },
+        { key: "categoria", label: "Categoria" },
+        { key: "valor", label: "Valor (R$)", type: "number" }
+      ], atual, (novo) => {
+        if (idx !== null) DB.Vencimentos[idx] = novo;
+        else DB.Vencimentos.push(novo);
+        salvarAba("Vencimentos");
+      });
+    }
+
+    // ==================== 3. ENERGIA & GÁS ====================
+    function renderEnergia(app) {
+      const todos = DB.Energia || [];
+      const anos = Array.from(new Set(todos.map(i => String(i.ano)))).sort().reverse();
+      if (anoEnergia === "TODOS" && anos.length && !todos._userPickedAll) anoEnergia = anos[0];
+      if (anoEnergia !== "TODOS" && !anos.includes(anoEnergia) && anos.length) anoEnergia = anos[0];
+      const en = anoEnergia === "TODOS" ? todos : todos.filter(i => String(i.ano) === anoEnergia);
+
+      const totalKwh = en.reduce((s, i) => s + num(i.kwh), 0);
+      const totalVal = en.reduce((s, i) => s + num(i.valor), 0);
+      const mediaKwh = totalKwh > 0 ? (totalVal / totalKwh).toFixed(2) : "0.00";
+      const gas = DB.Gas || [];
+
+      app.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-900 tracking-tight">Energia & Gás</h2>
+            <p class="text-xs text-gray-500">Consumo elétrico mensal e histórico de botijões</p>
+          </div>
+          <div class="flex gap-2">
+            <select onchange="anoEnergia=this.value;DB.Energia._userPickedAll=(this.value==='TODOS');render()" class="border border-gray-200 bg-white rounded-xl px-3 py-2 text-xs font-medium">
+              ${anos.map(a => `<option value="${a}" ${a === anoEnergia ? "selected" : ""}>${a}</option>`).join("")}
+              <option value="TODOS" ${anoEnergia === "TODOS" ? "selected" : ""}>Todos os anos</option>
+            </select>
+            <button onclick="editarEnergia()" class="px-3.5 py-2 rounded-xl text-xs font-medium btn-primary">+ Novo Mês</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="card p-4"><p class="text-xs text-gray-500">Consumo (${anoEnergia})</p><p class="text-2xl font-semibold tabular mt-1">${totalKwh.toLocaleString("pt-BR")} kWh</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Gasto Total (${anoEnergia})</p><p class="text-2xl font-semibold tabular text-blue-600 mt-1">${fmtBRL(totalVal)}</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Tarifa Média Efetiva</p><p class="text-2xl font-semibold tabular mt-1">R$ ${mediaKwh}/kWh</p></div>
+        </div>
+
+        <div class="card p-5">
+          <h3 class="text-sm font-semibold text-gray-900 mb-1">Valor Pago (R$) vs. Consumo (kWh)</h3>
+          <p class="text-xs text-gray-500 mb-3">Barras em Reais e linha de consumo em kWh</p>
+          <div id="chartEnergia"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="card overflow-hidden">
+            <div class="p-4 border-b border-gray-100"><h3 class="text-sm font-semibold text-gray-900">Lançamentos de Energia</h3></div>
+            <div class="max-h-72 overflow-y-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-gray-50 text-[11px] uppercase text-gray-500 sticky top-0">
+                  <tr><th class="px-4 py-2">Mês</th><th class="px-4 py-2 text-right">kWh</th><th class="px-4 py-2 text-right">Valor</th><th class="px-4 py-2 text-right">R$/kWh</th><th class="px-4 py-2 text-right"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  ${en.map(item => {
+                    const idx = todos.indexOf(item);
+                    const c = num(item.kwh) > 0 ? (num(item.valor) / num(item.kwh)).toFixed(2) : "—";
+                    return `<tr class="hover:bg-gray-50">
+                      <td class="px-4 py-2.5 font-medium">${String(item.mes).padStart(2,'0')}/${item.ano}</td>
+                      <td class="px-4 py-2.5 text-right tabular">${item.kwh}</td>
+                      <td class="px-4 py-2.5 text-right tabular font-medium">${fmtBRL(item.valor)}</td>
+                      <td class="px-4 py-2.5 text-right tabular text-xs text-gray-500">R$ ${c}</td>
+                      <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                        <button onclick="editarEnergia(${idx})" class="text-gray-400 hover:text-gray-900 mr-1"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                        <button onclick="excluirItem('Energia', ${idx})" class="text-gray-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+                      </td>
+                    </tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="p-4 border-b border-gray-100 flex justify-between items-center">
+              <h3 class="text-sm font-semibold text-gray-900">Trocas de Gás</h3>
+              <button onclick="editarGas()" class="px-2.5 py-1 rounded-lg text-xs font-medium btn-secondary">+ Nova Troca</button>
+            </div>
+            <div class="max-h-72 overflow-y-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-gray-50 text-[11px] uppercase text-gray-500 sticky top-0">
+                  <tr><th class="px-4 py-2">Data</th><th class="px-4 py-2">Local</th><th class="px-4 py-2 text-right">Valor</th><th class="px-4 py-2 text-right"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  ${gas.map((item, idx) => `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-2.5 font-medium">${item.data_troca}</td>
+                    <td class="px-4 py-2.5 text-xs text-gray-600">${item.local}</td>
+                    <td class="px-4 py-2.5 text-right tabular font-medium">${fmtBRL(item.valor)}</td>
+                    <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                      <button onclick="editarGas(${idx})" class="text-gray-400 hover:text-gray-900 mr-1"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                      <button onclick="excluirItem('Gas', ${idx})" class="text-gray-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+                    </td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (en.length) {
+        const c = new ApexCharts(document.querySelector("#chartEnergia"), {
+          chart: { type: "line", height: 280, fontFamily: "Inter, sans-serif", toolbar: { show: false } },
+          series: [
+            { name: "Valor (R$)", type: "column", data: en.map(i => num(i.valor)) },
+            { name: "Consumo (kWh)", type: "line", data: en.map(i => num(i.kwh)) }
+          ],
+          xaxis: { categories: en.map(i => `${String(i.mes).padStart(2,'0')}/${String(i.ano).slice(-2)}`), axisBorder: { show: false } },
+          yaxis: [
+            { title: { text: "Reais (R$)", style: { fontSize: "11px", color: "#6B7280" } }, labels: { formatter: v => `R$ ${v.toFixed(0)}` } },
+            { opposite: true, title: { text: "kWh", style: { fontSize: "11px", color: "#6B7280" } }, labels: { formatter: v => `${v.toFixed(0)}` } }
+          ],
+          colors: ["#2563EB", "#F59E0B"],
+          stroke: { width: [0, 3], curve: "smooth" },
+          plotOptions: { bar: { borderRadius: 6, columnWidth: "48%" } },
+          markers: { size: [0, 4] },
+          grid: { borderColor: "#F3F4F6", strokeDashArray: 4 },
+          legend: { position: "top", horizontalAlign: "right", fontSize: "11px" }
+        });
+        c.render();
+        activeCharts.push(c);
+      }
+    }
+
+    function editarEnergia(idx = null) {
+      const hoje = new Date();
+      const atual = idx !== null ? DB.Energia[idx] : { id: proximoId(DB.Energia), ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, kwh: 0, valor: 0 };
+      abrirModal(idx !== null ? "Editar Energia" : "Novo Mês de Energia", [
+        { key: "ano", label: "Ano", type: "number" },
+        { key: "mes", label: "Mês (1-12)", type: "number" },
+        { key: "kwh", label: "Consumo (kWh)", type: "number" },
+        { key: "valor", label: "Valor (R$)", type: "number" }
+      ], atual, (novo) => {
+        if (idx !== null) DB.Energia[idx] = novo; else DB.Energia.push(novo);
+        salvarAba("Energia");
+      });
+    }
+
+    function editarGas(idx = null) {
+      const hoje = new Date();
+      const atual = idx !== null ? DB.Gas[idx] : { id: proximoId(DB.Gas), ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, data_troca: hoje.toLocaleDateString("pt-BR"), local: "", valor: 0 };
+      abrirModal(idx !== null ? "Editar Gás" : "Nova Troca de Gás", [
+        { key: "ano", label: "Ano", type: "number" },
+        { key: "mes", label: "Mês", type: "number" },
+        { key: "data_troca", label: "Data da Troca" },
+        { key: "local", label: "Local" },
+        { key: "valor", label: "Valor (R$)", type: "number" }
+      ], atual, (novo) => {
+        if (idx !== null) DB.Gas[idx] = novo; else DB.Gas.push(novo);
+        salvarAba("Gas");
+      });
+    }
+
+    // ==================== 4. COMBUSTÍVEL ====================
+    function renderCombustivel(app) {
+      const todos = DB.Combustivel || [];
+      const anos = Array.from(new Set(todos.map(i => String(i.ano)))).sort().reverse();
+      if (anoCombustivel === "TODOS" && anos.length && !todos._userPickedAll) anoCombustivel = anos[0];
+      if (anoCombustivel !== "TODOS" && !anos.includes(anoCombustivel) && anos.length) anoCombustivel = anos[0];
+      const list = anoCombustivel === "TODOS" ? todos : todos.filter(i => String(i.ano) === anoCombustivel);
+      const totalLitros = list.reduce((s, i) => s + num(i.litros), 0);
+
+      const veiculos = Array.from(new Set(list.map(i => String(i.veiculo || "Principal").trim())));
+      const mapa = {};
+      list.forEach(i => {
+        const k = `${String(i.mes).padStart(2,'0')}/${String(i.ano).slice(-2)}`;
+        if (!mapa[k]) mapa[k] = { sort: Number(i.ano) * 100 + Number(i.mes), label: k };
+        const v = String(i.veiculo || "Principal").trim();
+        mapa[k][v] = (mapa[k][v] || 0) + num(i.litros);
+      });
+      const serie = Object.values(mapa).sort((a, b) => a.sort - b.sort);
+
+      app.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-900 tracking-tight">Combustível</h2>
+            <p class="text-xs text-gray-500">Consumo em litros por veículo e calculadora Etanol vs. Gasolina</p>
+          </div>
+          <div class="flex gap-2">
+            <select onchange="anoCombustivel=this.value;DB.Combustivel._userPickedAll=(this.value==='TODOS');render()" class="border border-gray-200 bg-white rounded-xl px-3 py-2 text-xs font-medium">
+              ${anos.map(a => `<option value="${a}" ${a === anoCombustivel ? "selected" : ""}>${a}</option>`).join("")}
+              <option value="TODOS" ${anoCombustivel === "TODOS" ? "selected" : ""}>Todos os anos</option>
+            </select>
+            <button onclick="editarCombustivel()" class="px-3.5 py-2 rounded-xl text-xs font-medium btn-primary">+ Abastecimento</button>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gray-900">Calculadora Etanol vs. Gasolina</h3>
+              <p class="text-xs text-gray-500">Base: Gasolina 8,5 km/L · Etanol 5,9 km/L (equilíbrio: 69,4%)</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">Gasolina (R$/L)</label>
+              <input id="pGas" type="number" step="0.01" value="6.19" oninput="calcComb()" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm tabular">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">Etanol (R$/L)</label>
+              <input id="pEta" type="number" step="0.01" value="4.19" oninput="calcComb()" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm tabular">
+            </div>
+            <div id="resComb" class="p-2.5 rounded-xl text-xs font-semibold text-center border"></div>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <div class="flex justify-between items-center mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gray-900">Consumo Mensal Empilhado (${anoCombustivel})</h3>
+              <p class="text-xs text-gray-500">Total no período: <strong class="text-gray-900">${totalLitros.toFixed(1)} L</strong></p>
+            </div>
+          </div>
+          <div id="chartComb"></div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="max-h-72 overflow-y-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-gray-50 text-[11px] uppercase text-gray-500 sticky top-0">
+                <tr><th class="px-4 py-2.5">Mês</th><th class="px-4 py-2.5">Veículo</th><th class="px-4 py-2.5 text-right">Litros</th><th class="px-4 py-2.5 text-right">Ações</th></tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${list.map(item => {
+                  const idx = todos.indexOf(item);
+                  return `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-2.5 font-medium">${String(item.mes).padStart(2,'0')}/${item.ano}</td>
+                    <td class="px-4 py-2.5 text-xs"><span class="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium">${item.veiculo}</span></td>
+                    <td class="px-4 py-2.5 text-right tabular font-semibold">${num(item.litros).toFixed(2)} L</td>
+                    <td class="px-4 py-2.5 text-right">
+                      <button onclick="editarCombustivel(${idx})" class="text-gray-400 hover:text-gray-900 mr-1"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                      <button onclick="excluirItem('Combustivel', ${idx})" class="text-gray-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+                    </td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      calcComb();
+
+      if (serie.length) {
+        const cores = ["#111827", "#10B981", "#2563EB", "#F59E0B"];
+        const c = new ApexCharts(document.querySelector("#chartComb"), {
+          chart: { type: "bar", stacked: true, height: 260, fontFamily: "Inter, sans-serif", toolbar: { show: false } },
+          series: veiculos.map(v => ({ name: `${v} (L)`, data: serie.map(s => Number((s[v] || 0).toFixed(2))) })),
+          xaxis: { categories: serie.map(s => s.label), axisBorder: { show: false } },
+          yaxis: { labels: { formatter: v => `${v.toFixed(0)} L` } },
+          colors: cores,
+          plotOptions: { bar: { borderRadius: 5, columnWidth: "52%" } },
+          dataLabels: { enabled: false },
+          grid: { borderColor: "#F3F4F6", strokeDashArray: 4 },
+          legend: { position: "top", horizontalAlign: "right", fontSize: "11px" },
+          tooltip: { y: { formatter: v => `${Number(v).toFixed(2)} L` } }
+        });
+        c.render();
+        activeCharts.push(c);
+      }
+    }
+
+    function calcComb() {
+      const g = num(document.getElementById("pGas")?.value);
+      const e = num(document.getElementById("pEta")?.value);
+      const el = document.getElementById("resComb");
+      if (!el || g <= 0 || e <= 0) return;
+      const cg = g / 8.5, ce = e / 5.9, rel = (e / g) * 100;
+      if (ce < cg) {
+        el.className = "p-2.5 rounded-xl text-xs font-semibold text-center border bg-emerald-50 text-emerald-700 border-emerald-200";
+        el.textContent = `ETANOL compensa (${rel.toFixed(1)}%) · R$ ${ce.toFixed(2)}/km`;
+      } else {
+        el.className = "p-2.5 rounded-xl text-xs font-semibold text-center border bg-blue-50 text-blue-700 border-blue-200";
+        el.textContent = `GASOLINA compensa (${rel.toFixed(1)}%) · R$ ${cg.toFixed(2)}/km`;
+      }
+    }
+
+    function editarCombustivel(idx = null) {
+      const hoje = new Date();
+      const atual = idx !== null ? DB.Combustivel[idx] : { id: proximoId(DB.Combustivel), ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, veiculo: "Focus", litros: 0 };
+      abrirModal(idx !== null ? "Editar Abastecimento" : "Novo Abastecimento", [
+        { key: "ano", label: "Ano", type: "number" },
+        { key: "mes", label: "Mês (1-12)", type: "number" },
+        { key: "veiculo", label: "Veículo" },
+        { key: "litros", label: "Litros", type: "number" }
+      ], atual, (novo) => {
+        if (idx !== null) DB.Combustivel[idx] = novo; else DB.Combustivel.push(novo);
+        salvarAba("Combustivel");
+      });
+    }
+
+    // ==================== 5. EMPRÉSTIMO (ABA TiaRachel) ====================
+    function recalcularTiaRachel() {
+      const list = DB.TiaRachel || [];
+      for (let i = 1; i < list.length; i++) {
+        const ant = num(list[i - 1].saldo);
+        const tx = num(list[i].taxa_pct);
+        const am = num(list[i].amortizacao);
+        list[i].saldo = Number((ant * (1 + tx / 100) - am).toFixed(2));
+      }
+    }
+
+    function renderTiaRachel(app) {
+      const list = DB.TiaRachel || [];
+      const inicial = list.length ? num(list[0].saldo) : 0;
+      const atual = list.length ? num(list[list.length - 1].saldo) : 0;
+      const varAc = atual - inicial;
+      const pctAc = inicial > 0 ? ((varAc / inicial) * 100).toFixed(2) : "0.00";
+
+      app.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-900 tracking-tight">Evolução de Empréstimo</h2>
+            <p class="text-xs text-gray-500">Correção mensal pela poupança com recálculo automático em cascata</p>
+          </div>
+          <button onclick="editarTiaRachel()" class="px-3.5 py-2 rounded-xl text-xs font-medium btn-primary">+ Lançar Mês</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="card p-4"><p class="text-xs text-gray-500">Valor Inicial</p><p class="text-2xl font-semibold tabular mt-1">${fmtBRL(inicial)}</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Saldo Atual</p><p class="text-2xl font-semibold tabular text-amber-600 mt-1">${fmtBRL(atual)}</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Variação Acumulada</p><p class="text-2xl font-semibold tabular text-rose-600 mt-1">${fmtBRL(varAc)} <span class="text-xs font-medium">(${pctAc}%)</span></p></div>
+        </div>
+
+        <div class="card p-5">
+          <h3 class="text-sm font-semibold text-gray-900 mb-1">Curva de Evolução</h3>
+          <p class="text-xs text-gray-500 mb-3">Histórico mensal de saldo devedor</p>
+          <div id="chartTia"></div>
+        </div>
+
+        <div class="card p-5">
+          <h3 class="text-sm font-semibold text-gray-900 mb-3">Simulador de Projeção (12 meses)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div><label class="block text-xs text-gray-600 mb-1">Taxa Mensal Est. (%)</label><input id="simTaxa" type="number" step="0.01" value="0.66" oninput="simularTia(${atual})" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm tabular"></div>
+            <div><label class="block text-xs text-gray-600 mb-1">Amortização Mensal (R$)</label><input id="simAmort" type="number" step="100" value="0" oninput="simularTia(${atual})" class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm tabular"></div>
+            <div id="resSimTia" class="p-2.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 text-center tabular"></div>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="max-h-80 overflow-y-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-gray-50 text-[11px] uppercase text-gray-500 sticky top-0">
+                <tr><th class="px-4 py-2.5">Mês/Ano</th><th class="px-4 py-2.5 text-right">Taxa (%)</th><th class="px-4 py-2.5 text-right">Amortização</th><th class="px-4 py-2.5 text-right">Saldo</th><th class="px-4 py-2.5 text-right">Ações</th></tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${list.map((item, idx) => `<tr class="hover:bg-gray-50">
+                  <td class="px-4 py-2.5 font-medium">${item.mes_ano}</td>
+                  <td class="px-4 py-2.5 text-right tabular text-xs text-gray-600">${num(item.taxa_pct).toFixed(4)}%</td>
+                  <td class="px-4 py-2.5 text-right tabular text-emerald-600">${fmtBRL(item.amortizacao)}</td>
+                  <td class="px-4 py-2.5 text-right tabular font-semibold">${fmtBRL(item.saldo)}</td>
+                  <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                    <button onclick="editarTiaRachel(${idx})" class="text-gray-400 hover:text-gray-900 mr-1"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                    ${idx > 0 ? `<button onclick="excluirTiaRachel(${idx})" class="text-gray-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>` : ""}
+                  </td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      simularTia(atual);
+
+      if (list.length) {
+        const vals = list.map(i => num(i.saldo));
+        const minV = Math.max(0, Math.floor((Math.min(...vals) - 500) / 500) * 500);
+        const c = new ApexCharts(document.querySelector("#chartTia"), {
+          chart: { type: "area", height: 260, fontFamily: "Inter, sans-serif", toolbar: { show: false } },
+          series: [{ name: "Saldo", data: vals }],
+          xaxis: { categories: list.map(i => i.mes_ano), axisBorder: { show: false }, labels: { rotate: -45, style: { fontSize: "10px" } } },
+          yaxis: { min: minV, labels: { formatter: v => fmtBRL(v) } },
+          colors: ["#D97706"],
+          stroke: { width: 2.5, curve: "smooth" },
+          fill: { type: "gradient", gradient: { opacityFrom: 0.25, opacityTo: 0.02 } },
+          dataLabels: { enabled: false },
+          grid: { borderColor: "#F3F4F6", strokeDashArray: 4 },
+          tooltip: { y: { formatter: v => fmtBRL(v) } }
+        });
+        c.render();
+        activeCharts.push(c);
+      }
+    }
+
+    function simularTia(saldoAtual) {
+      const tx = num(document.getElementById("simTaxa")?.value);
+      const am = num(document.getElementById("simAmort")?.value);
+      let s = saldoAtual;
+      for (let i = 0; i < 12; i++) s = Math.max(0, s * (1 + tx / 100) - am);
+      const el = document.getElementById("resSimTia");
+      if (el) el.textContent = `Saldo projetado em 12 meses: ${fmtBRL(s)}`;
+    }
+
+    function editarTiaRachel(idx = null) {
+      const ult = DB.TiaRachel.length ? DB.TiaRachel[DB.TiaRachel.length - 1].mes_ano : mesAtualFormatado();
+      const atual = idx !== null ? DB.TiaRachel[idx] : { id: proximoId(DB.TiaRachel), mes_ano: proximoMesAno(ult), taxa_pct: 0.65, amortizacao: 0, saldo: 0 };
+      abrirModal(idx !== null ? "Editar Mês (Recalcula em Cascata)" : "Lançar Próximo Mês", [
+        { key: "mes_ano", label: "Mês/Ano (MM/AAAA)" },
+        { key: "taxa_pct", label: "Taxa Poupança (%)", type: "number" },
+        { key: "amortizacao", label: "Amortização (R$)", type: "number" }
+      ], atual, (novo) => {
+        if (idx !== null) DB.TiaRachel[idx] = novo; else DB.TiaRachel.push(novo);
+        recalcularTiaRachel();
+        salvarAba("TiaRachel");
+      });
+    }
+
+    function excluirTiaRachel(idx) {
+      if (!confirm("Excluir este mês e recalcular os seguintes?")) return;
+      DB.TiaRachel.splice(idx, 1);
+      recalcularTiaRachel();
+      salvarAba("TiaRachel");
+    }
+
+    // ==================== 6. PROJETOS ====================
+    function renderProjetos(app) {
+      const list = DB.Projetos || [];
+      const total = list.reduce((s, i) => s + num(i.custo_estimado), 0);
+      const alta = list.filter(i => i.prioridade === "Alta").length;
+
+      app.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-900 tracking-tight">Projetos</h2>
+            <p class="text-xs text-gray-500">Planejamento de médio e longo prazo</p>
+          </div>
+          <button onclick="editarProjeto()" class="px-3.5 py-2 rounded-xl text-xs font-medium btn-primary">+ Novo Projeto</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="card p-4"><p class="text-xs text-gray-500">Orçamento Mapeado</p><p class="text-2xl font-semibold tabular mt-1">${fmtBRL(total)}</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Total de Projetos</p><p class="text-2xl font-semibold tabular mt-1">${list.length}</p></div>
+          <div class="card p-4"><p class="text-xs text-gray-500">Prioridade Alta</p><p class="text-2xl font-semibold tabular text-rose-600 mt-1">${alta}</p></div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-gray-50 text-[11px] uppercase text-gray-500 border-b border-gray-100">
+                <tr><th class="px-4 py-2.5">Projeto</th><th class="px-4 py-2.5">Categoria</th><th class="px-4 py-2.5">Prioridade</th><th class="px-4 py-2.5">Status</th><th class="px-4 py-2.5 text-right">Custo Est.</th><th class="px-4 py-2.5 text-right">Ações</th></tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${list.map((item, idx) => {
+                  const pBadge = item.prioridade === "Alta" ? "bg-rose-50 text-rose-700" : item.prioridade === "Media" ? "bg-amber-50 text-amber-700" : "bg-gray-100 text-gray-600";
+                  const sBadge = item.status === "Concluido" ? "bg-emerald-50 text-emerald-700" : item.status === "Em Andamento" ? "bg-blue-50 text-blue-700" : "bg-gray-100 text-gray-700";
+                  return `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 font-medium text-gray-900">${item.nome}<p class="text-[11px] text-gray-400">Prazo: ${item.prazo}</p></td>
+                    <td class="px-4 py-3 text-xs text-gray-600">${item.categoria}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${pBadge}">${item.prioridade}</span></td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${sBadge}">${item.status}</span></td>
+                    <td class="px-4 py-3 text-right tabular font-semibold">${fmtBRL(item.custo_estimado)}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                      <button onclick="editarProjeto(${idx})" class="text-gray-400 hover:text-gray-900 mr-1"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                      <button onclick="excluirItem('Projetos', ${idx})" class="text-gray-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+                    </td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function editarProjeto(idx = null) {
+      const atual = idx !== null ? DB.Projetos[idx] : { id: proximoId(DB.Projetos), nome: "", categoria: "Casa", data_cadastro: new Date().toLocaleDateString("pt-BR"), prioridade: "Media", prazo: "A definir", custo_estimado: 0, status: "Planejado" };
+      abrirModal(idx !== null ? "Editar Projeto" : "Novo Projeto", [
+        { key: "nome", label: "Nome do Projeto" },
+        { key: "categoria", label: "Categoria", type: "select", options: ["Casa", "Carro", "Outro"] },
+        { key: "prioridade", label: "Prioridade", type: "select", options: ["Alta", "Media", "Baixa"] },
+        { key: "prazo", label: "Prazo" },
+        { key: "custo_estimado", label: "Custo Estimado (R$)", type: "number" },
+        { key: "status", label: "Status", type: "select", options: ["Planejado", "Em Andamento", "Concluido"] }
+      ], atual, (novo) => {
+        if (idx !== null) DB.Projetos[idx] = novo; else DB.Projetos.push(novo);
+        salvarAba("Projetos");
+      });
+    }
+
+    function excluirItem(aba, idx) {
+      if (!confirm("Deseja excluir este item?")) return;
+      DB[aba].splice(idx, 1);
+      salvarAba(aba);
+    }
+
+    // ==================== BOOT ====================
+    window.addEventListener("DOMContentLoaded", () => {
+      const meses = listarMeses();
+      mesSelecionado = meses[0] || "";
+      render();
+      if (CFG.url && CFG.token) {
+        sincronizarTudo(true);
+      } else {
+        setSyncState("offline", "Desconectado");
+      }
+    });
+  </script>
+</body>
+</html>
